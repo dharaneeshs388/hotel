@@ -1,0 +1,238 @@
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <string>
+#include <iomanip>
+
+using namespace std;
+
+struct Booking {
+    int roomNumber;
+    string customerName;
+    string phone;
+    string roomType;
+    int days;
+    double ratePerDay;
+    double totalBill;
+};
+
+const string DATA_FILE = "hotel_bookings.txt";
+
+// Load all existing bookings from file
+vector<Booking> loadBookings() {
+    vector<Booking> bookings;
+    ifstream file(DATA_FILE);
+    string line;
+
+    while (getline(file, line)) {
+        if (line.empty()) continue;
+        stringstream ss(line);
+        Booking b;
+        string temp;
+
+        getline(ss, temp, '|'); b.roomNumber = stoi(temp);
+        getline(ss, b.customerName, '|');
+        getline(ss, b.phone, '|');
+        getline(ss, b.roomType, '|');
+        getline(ss, temp, '|'); b.days = stoi(temp);
+        getline(ss, temp, '|'); b.ratePerDay = stod(temp);
+        getline(ss, temp, '|'); b.totalBill = stod(temp);
+
+        bookings.push_back(b);
+    }
+    return bookings;
+}
+
+// Save all bookings back to file
+void saveBookings(const vector<Booking>& bookings) {
+    ofstream file(DATA_FILE);
+    for (const auto& b : bookings) {
+        file << b.roomNumber << "|"
+             << b.customerName << "|"
+             << b.phone << "|"
+             << b.roomType << "|"
+             << b.days << "|"
+             << b.ratePerDay << "|"
+             << b.totalBill << "\n";
+    }
+}
+
+bool isRoomBooked(const vector<Booking>& bookings, int roomNo) {
+    for (const auto& b : bookings) {
+        if (b.roomNumber == roomNo) return true;
+    }
+    return false;
+}
+
+void bookRoom() {
+    vector<Booking> bookings = loadBookings();
+    Booking b;
+
+    cout << "\n--- Book a Room ---\n";
+    cout << "Enter Room Number (101-120): ";
+    cin >> b.roomNumber;
+
+    if (b.roomNumber < 101 || b.roomNumber > 120) {
+        cout << "Invalid room number. Please choose between 101 and 120.\n";
+        return;
+    }
+
+    if (isRoomBooked(bookings, b.roomNumber)) {
+        cout << "Room " << b.roomNumber << " is already occupied!\n";
+        return;
+    }
+
+    cin.ignore();
+    cout << "Enter Customer Name: ";
+    getline(cin, b.customerName);
+    cout << "Enter Phone Number: ";
+    getline(cin, b.phone);
+
+    int typeChoice;
+    cout << "Select Room Type:\n";
+    cout << "  1. Standard ($100/day)\n";
+    cout << "  2. Deluxe   ($180/day)\n";
+    cout << "  3. Suite    ($300/day)\n";
+    cout << "Choice: ";
+    cin >> typeChoice;
+
+    if (typeChoice == 1) {
+        b.roomType = "Standard";
+        b.ratePerDay = 100.0;
+    } else if (typeChoice == 2) {
+        b.roomType = "Deluxe";
+        b.ratePerDay = 180.0;
+    } else if (typeChoice == 3) {
+        b.roomType = "Suite";
+        b.ratePerDay = 300.0;
+    } else {
+        cout << "Invalid room type selected.\n";
+        return;
+    }
+
+    cout << "Enter Number of Days: ";
+    cin >> b.days;
+    if (b.days <= 0) {
+        cout << "Number of days must be at least 1.\n";
+        return;
+    }
+
+    b.totalBill = b.days * b.ratePerDay;
+    bookings.push_back(b);
+    saveBookings(bookings);
+
+    cout << "\nBooking confirmed! Total Estimated Bill: $"
+         << fixed << setprecision(2) << b.totalBill << "\n";
+}
+
+void viewAllBookings() {
+    vector<Booking> bookings = loadBookings();
+
+    cout << "\n--- Current Room Bookings ---\n";
+    if (bookings.empty()) {
+        cout << "No active bookings found.\n";
+        return;
+    }
+
+    cout << left << setw(8) << "Room"
+         << setw(20) << "Customer"
+         << setw(15) << "Phone"
+         << setw(12) << "Type"
+         << setw(8) << "Days"
+         << "Total Bill\n";
+    cout << string(72, '-') << "\n";
+
+    for (const auto& b : bookings) {
+        cout << left << setw(8) << b.roomNumber
+             << setw(20) << b.customerName
+             << setw(15) << b.phone
+             << setw(12) << b.roomType
+             << setw(8) << b.days
+             << "$" << fixed << setprecision(2) << b.totalBill << "\n";
+    }
+}
+
+void searchCustomer() {
+    vector<Booking> bookings = loadBookings();
+    int roomNo;
+
+    cout << "\nEnter Room Number to search: ";
+    cin >> roomNo;
+
+    for (const auto& b : bookings) {
+        if (b.roomNumber == roomNo) {
+            cout << "\n--- Booking Details ---\n";
+            cout << "Room Number   : " << b.roomNumber << "\n";
+            cout << "Customer Name : " << b.customerName << "\n";
+            cout << "Phone Number  : " << b.phone << "\n";
+            cout << "Room Type     : " << b.roomType << "\n";
+            cout << "Days Stayed   : " << b.days << "\n";
+            cout << "Total Bill    : $" << fixed << setprecision(2) << b.totalBill << "\n";
+            return;
+        }
+    }
+    cout << "No booking found for Room " << roomNo << ".\n";
+}
+
+void checkoutAndBill() {
+    vector<Booking> bookings = loadBookings();
+    int roomNo;
+
+    cout << "\nEnter Room Number for Checkout: ";
+    cin >> roomNo;
+
+    for (size_t i = 0; i < bookings.size(); ++i) {
+        if (bookings[i].roomNumber == roomNo) {
+            const Booking& b = bookings[i];
+            double tax = b.totalBill * 0.10; // 10% service tax
+            double grandTotal = b.totalBill + tax;
+
+            cout << "\n====================================\n";
+            cout << "            FINAL INVOICE           \n";
+            cout << "====================================\n";
+            cout << "Customer Name : " << b.customerName << "\n";
+            cout << "Room Number   : " << b.roomNumber << " (" << b.roomType << ")\n";
+            cout << "Stay Duration : " << b.days << " day(s) @ $" << b.ratePerDay << "/day\n";
+            cout << "Subtotal      : $" << fixed << setprecision(2) << b.totalBill << "\n";
+            cout << "Tax (10%)     : $" << tax << "\n";
+            cout << "Grand Total   : $" << grandTotal << "\n";
+            cout << "====================================\n";
+
+            bookings.erase(bookings.begin() + i);
+            saveBookings(bookings);
+            cout << "Room " << roomNo << " is now checked out and available.\n";
+            return;
+        }
+    }
+    cout << "Room " << roomNo << " is not currently booked.\n";
+}
+
+int main() {
+    int choice;
+
+    while (true) {
+        cout << "\n====================================\n";
+        cout << "       HOTEL MANAGEMENT SYSTEM      \n";
+        cout << "====================================\n";
+        cout << "1. Book a Room\n";
+        cout << "2. View All Bookings\n";
+        cout << "3. Search Customer by Room\n";
+        cout << "4. Checkout & Generate Bill\n";
+        cout << "5. Exit\n";
+        cout << "Enter your choice (1-5): ";
+        cin >> choice;
+
+        switch (choice) {
+            case 1: bookRoom(); break;
+            case 2: viewAllBookings(); break;
+            case 3: searchCustomer(); break;
+            case 4: checkoutAndBill(); break;
+            case 5:
+                cout << "Exiting Hotel Management System. Goodbye!\n";
+                return 0;
+            default:
+                cout << "Invalid choice! Please select 1-5.\n";
+        }
+    }
+}
